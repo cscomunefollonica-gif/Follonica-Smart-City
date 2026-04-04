@@ -1,0 +1,7 @@
+{
+  "name": "Follonica Manutenzione & Civile chat",
+  "description": "Gestionale completo per l'ufficio manutenzione e protezione civile del Comune di Follonica.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}

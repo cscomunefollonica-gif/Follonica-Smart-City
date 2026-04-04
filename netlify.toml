@@ -1,0 +1,26 @@
+# Netlify Configuration
+# Questa configurazione assicura che Netlify faccia il build e il deploy correttamente
+
+[build]
+command = "npm run build"
+publish = "dist/"
+node_version = "20.x"
+
+# Cache per node_modules
+[build.environment]
+NPM_FLAGS = "--prefer-offline --no-audit"
+
+# Redirects per Single Page Application (React Router)
+[[redirects]]
+from = "/*"
+to = "/index.html"
+status = 200
+
+# Headers di sicurezza
+[[headers]]
+for = "/*"
+[headers.values]
+X-Content-Type-Options = "nosniff"
+X-Frame-Options = "SAMEORIGIN"
+X-XSS-Protection = "1; mode=block"
+Referrer-Policy = "strict-origin-when-cross-origin"
