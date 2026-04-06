@@ -1,8 +1,8 @@
 
 import React, { useState } from 'react';
-import { Briefcase, Plus, Trash2, Users, Tag, HardHat, Phone, Loader2, AlertCircle } from 'lucide-react';
+import { Briefcase, Plus, Trash2, Users, Tag, HardHat, Phone, Loader2, AlertCircle, Edit } from 'lucide-react';
 import { InterventionTypeDefinition, InterventionCategory, SectorDefinition, Qualification, Personnel, User, Role } from '../../types';
-import IconPicker, { ALL_ICONS } from './IconPicker';
+import IconPicker, { getIconComponentByToken } from './IconPicker';
 import { generateUUID } from '../../utils/uuid';
 import { normalizeRole } from '../../utils/role';
 
@@ -19,6 +19,8 @@ interface StandardRegistryProps {
   setMunicipalWorkers?: (workers: Personnel[]) => void;
   showOnlyWorkers?: boolean;
 }
+
+const normalizeRegistryName = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ');
 
 const StandardRegistry: React.FC<StandardRegistryProps> = ({ 
    users = [],
@@ -53,6 +55,8 @@ const StandardRegistry: React.FC<StandardRegistryProps> = ({
   const [typeError, setTypeError] = useState('');
   const [isSavingSector, setIsSavingSector] = useState(false);
   const [sectorError, setSectorError] = useState('');
+  const [editingSectorIconId, setEditingSectorIconId] = useState<string | null>(null);
+  const [editingTypeIconId, setEditingTypeIconId] = useState<string | null>(null);
   const [isSavingQual, setIsSavingQual] = useState(false);
   const [qualError, setQualError] = useState('');
   const inferredWorkersFromUsers: Personnel[] = users
@@ -68,12 +72,18 @@ const StandardRegistry: React.FC<StandardRegistryProps> = ({
   // --- ACTIONS ---
   const addSector = async () => {
     if(!newSector.trim() || !setSectors) return;
+    const trimmedSector = newSector.trim().replace(/\s+/g, ' ');
+
+    if (sectors.some((item) => normalizeRegistryName(item.name) === normalizeRegistryName(trimmedSector))) {
+      setSectorError('Esiste già un settore con questo nome.');
+      return;
+    }
     
     setIsSavingSector(true);
     setSectorError('');
     
     try {
-      const newItem: SectorDefinition = { id: generateUUID(), name: newSector, color: '#94a3b8', icon: newSectorIcon };
+      const newItem: SectorDefinition = { id: generateUUID(), name: trimmedSector, color: '#94a3b8', icon: newSectorIcon };
       await setSectors([...sectors, newItem]);
       setNewSector(''); 
       setNewSectorIcon('Briefcase');
@@ -100,6 +110,17 @@ const StandardRegistry: React.FC<StandardRegistryProps> = ({
          await setSectors(sectors.map(item => item.id === id ? { ...item, color } : item));
        } catch (error) {
          setSectorError(`Errore nell'aggiornamento: ${error instanceof Error ? error.message : 'Riprova'}`);
+       }
+     }
+  };
+
+  const updateSectorIcon = async (id: string, icon: string) => {
+     if(setSectors) {
+       try {
+         await setSectors(sectors.map(item => item.id === id ? { ...item, icon } : item));
+         setEditingSectorIconId(null);
+       } catch (error) {
+         setSectorError(`Errore nell'aggiornamento icona: ${error instanceof Error ? error.message : 'Riprova'}`);
        }
      }
   };
@@ -163,6 +184,17 @@ const StandardRegistry: React.FC<StandardRegistryProps> = ({
        setTypeError("Devi selezionare un Settore per la tipologia.");
        return;
     }
+    const trimmedType = newType.trim().replace(/\s+/g, ' ');
+    const trimmedSector = newTypeSector.trim().replace(/\s+/g, ' ');
+    const duplicateType = interventionTypes.some((item) =>
+      normalizeRegistryName(item.name) === normalizeRegistryName(trimmedType) &&
+      item.category === newTypeCategory &&
+      normalizeRegistryName(item.sector || '') === normalizeRegistryName(trimmedSector)
+    );
+    if (duplicateType) {
+      setTypeError('Esiste già una tipologia con questo nome nello stesso settore.');
+      return;
+    }
 
     setIsSavingType(true);
     setTypeError('');
@@ -170,11 +202,11 @@ const StandardRegistry: React.FC<StandardRegistryProps> = ({
     try {
       const newItem: InterventionTypeDefinition = { 
          id: generateUUID(), 
-         name: newType, 
+         name: trimmedType, 
          color: newTypeCategory === 'EMERGENCY' ? '#dc2626' : '#94a3b8', 
          icon: newTypeIcon,
          category: newTypeCategory,
-         sector: newTypeSector
+         sector: trimmedSector
       };
       
       // Call setInterventionTypes (which is async) and wait for it
@@ -204,6 +236,15 @@ const StandardRegistry: React.FC<StandardRegistryProps> = ({
       await setInterventionTypes(interventionTypes.map(t => t.id === id ? {...t, color} : t));
     } catch (error) {
       setTypeError(`Errore nell'aggiornamento: ${error instanceof Error ? error.message : 'Riprova'}`);
+    }
+  };
+
+  const updateTypeIcon = async (id: string, icon: string) => {
+    try {
+      await setInterventionTypes(interventionTypes.map(t => t.id === id ? { ...t, icon } : t));
+      setEditingTypeIconId(null);
+    } catch (error) {
+      setTypeError(`Errore nell'aggiornamento icona: ${error instanceof Error ? error.message : 'Riprova'}`);
     }
   };
 
@@ -293,7 +334,7 @@ const StandardRegistry: React.FC<StandardRegistryProps> = ({
            <div className="p-4 border-b border-slate-100 relative shrink-0">
               <div className="flex gap-2">
                  <button onClick={() => setShowIconPicker(showIconPicker === 'sector' ? null : 'sector')} className="w-10 h-10 rounded-lg border border-slate-300 bg-white flex items-center justify-center text-slate-500 hover:border-blue-500 hover:text-blue-600 transition-colors">
-                    {(() => { const Icon = ALL_ICONS[newSectorIcon] || Briefcase; return <Icon size={18}/> })()}
+                    {(() => { const Icon = getIconComponentByToken(newSectorIcon, Briefcase); return <Icon size={18}/> })()}
                  </button>
                  <input placeholder="Nuovo Settore..." value={newSector} onChange={(e) => setNewSector(e.target.value)} className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-400 transition-all"/>
                  <button onClick={addSector} disabled={isSavingSector} className={`p-2 rounded-lg transition-colors flex items-center justify-center ${isSavingSector ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-blue-500 hover:bg-blue-600 text-white'}`}>{isSavingSector ? <Loader2 size={20} className="animate-spin"/> : <Plus size={20} />}</button>
@@ -309,15 +350,30 @@ const StandardRegistry: React.FC<StandardRegistryProps> = ({
 
            <div className="flex-1 overflow-visible md:overflow-y-auto p-2 space-y-1 custom-scrollbar">
               {sectors.map(item => {
-                 const ItemIcon = ALL_ICONS[item.icon] || Briefcase;
+                 const ItemIcon = getIconComponentByToken(item.icon, Briefcase);
                  return (
-                    <div key={item.id} className="flex items-center gap-3 p-3 bg-white hover:bg-slate-50 rounded-xl border border-transparent hover:border-slate-100 group transition-all">
-                       <div className="relative group/picker cursor-pointer">
-                          <input type="color" value={item.color} onChange={(e) => updateSectorColor(item.id, e.target.value)} className="absolute inset-0 opacity-0 w-8 h-8 cursor-pointer z-10"/>
-                          <div className="w-8 h-8 rounded-lg shadow-sm border border-slate-200 group-hover/picker:scale-110 transition-transform flex items-center justify-center text-white" style={{ backgroundColor: item.color }}><ItemIcon size={14} /></div>
+                    <div key={item.id} className="relative">
+                       <div className="flex items-center gap-3 p-3 bg-white hover:bg-slate-50 rounded-xl border border-transparent hover:border-slate-100 group transition-all">
+                          <div className="relative group/picker cursor-pointer">
+                             <input type="color" value={item.color} onChange={(e) => updateSectorColor(item.id, e.target.value)} className="absolute inset-0 opacity-0 w-8 h-8 cursor-pointer z-10"/>
+                             <div className="w-8 h-8 rounded-lg shadow-sm border border-slate-200 group-hover/picker:scale-110 transition-transform flex items-center justify-center text-white" style={{ backgroundColor: item.color }}><ItemIcon size={14} /></div>
+                          </div>
+                          <span className="font-bold text-slate-700 text-xs flex-1 truncate">{item.name}</span>
+                          <button
+                            onClick={() => {
+                              setEditingSectorIconId(editingSectorIconId === item.id ? null : item.id);
+                              setEditingTypeIconId(null);
+                            }}
+                            className="text-slate-300 hover:text-blue-500 transition-colors p-1"
+                            title="Modifica icona"
+                          >
+                            <Edit size={14} />
+                          </button>
+                          <button onClick={() => deleteSectorItem(item.id)} className="text-slate-300 hover:text-red-500 transition-colors p-1"><Trash2 size={16} /></button>
                        </div>
-                       <span className="font-bold text-slate-700 text-xs flex-1 truncate">{item.name}</span>
-                       <button onClick={() => deleteSectorItem(item.id)} className="text-slate-300 hover:text-red-500 transition-colors p-1"><Trash2 size={16} /></button>
+                       {editingSectorIconId === item.id && (
+                          <IconPicker currentIcon={item.icon} onSelect={(icon) => updateSectorIcon(item.id, icon)} onClose={() => setEditingSectorIconId(null)} />
+                       )}
                     </div>
                  );
               })}
@@ -444,7 +500,7 @@ const StandardRegistry: React.FC<StandardRegistryProps> = ({
            <div className="p-4 border-b border-slate-100 relative space-y-3 shrink-0">
               <div className="flex gap-2">
                  <button onClick={() => setShowIconPicker(showIconPicker === 'type' ? null : 'type')} className="w-10 h-10 rounded-lg border border-slate-300 bg-white flex items-center justify-center text-slate-500 hover:border-orange-500 hover:text-orange-600 transition-colors">
-                    {(() => { const Icon = ALL_ICONS[newTypeIcon] || Tag; return <Icon size={18}/> })()}
+                    {(() => { const Icon = getIconComponentByToken(newTypeIcon, Tag); return <Icon size={18}/> })()}
                  </button>
                  <input placeholder="Es. Manutenzione" value={newType} onChange={(e) => setNewType(e.target.value)} className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-400 transition-all"/>
                  <button onClick={addType} disabled={isSavingType} className={`p-2 rounded-lg transition-colors flex items-center justify-center ${isSavingType ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-orange-400 hover:bg-orange-500 text-white'}`}>{isSavingType ? <Loader2 size={20} className="animate-spin"/> : <Plus size={20} />}</button>
@@ -471,21 +527,36 @@ const StandardRegistry: React.FC<StandardRegistryProps> = ({
 
            <div className="flex-1 overflow-visible md:overflow-y-auto p-2 space-y-1 custom-scrollbar">
               {interventionTypes.map(item => {
-                 const ItemIcon = ALL_ICONS[item.icon] || Tag;
+                 const ItemIcon = getIconComponentByToken(item.icon, Tag);
                  return (
-                    <div key={item.id} className="flex items-center gap-3 p-3 bg-white hover:bg-slate-50 rounded-xl border border-transparent hover:border-slate-100 group transition-all">
-                       <div className="relative group/picker cursor-pointer">
-                          <input type="color" value={item.color} onChange={(e) => updateTypeColor(item.id, e.target.value)} className="absolute inset-0 opacity-0 w-8 h-8 cursor-pointer z-10"/>
-                          <div className="w-8 h-8 rounded-lg shadow-sm border border-slate-200 group-hover/picker:scale-110 transition-transform flex items-center justify-center text-white" style={{ backgroundColor: item.color }}><ItemIcon size={14} /></div>
-                       </div>
-                       <div className="flex-1 min-w-0">
-                          <span className="font-bold text-slate-700 text-xs truncate block">{item.name}</span>
-                          <div className="flex items-center gap-1 mt-0.5">
-                             <span className={`text-[8px] font-black uppercase px-1.5 rounded inline-block ${item.category === 'EMERGENCY' ? 'bg-red-100 text-red-600' : 'bg-slate-100 text-slate-500'}`}>{item.category === 'EMERGENCY' ? 'Emergenza' : 'Standard'}</span>
-                             {item.sector && <span className="text-[8px] font-bold uppercase px-1.5 rounded inline-block bg-blue-50 text-blue-600 border border-blue-100">{item.sector}</span>}
+                    <div key={item.id} className="relative">
+                       <div className="flex items-center gap-3 p-3 bg-white hover:bg-slate-50 rounded-xl border border-transparent hover:border-slate-100 group transition-all">
+                          <div className="relative group/picker cursor-pointer">
+                             <input type="color" value={item.color} onChange={(e) => updateTypeColor(item.id, e.target.value)} className="absolute inset-0 opacity-0 w-8 h-8 cursor-pointer z-10"/>
+                             <div className="w-8 h-8 rounded-lg shadow-sm border border-slate-200 group-hover/picker:scale-110 transition-transform flex items-center justify-center text-white" style={{ backgroundColor: item.color }}><ItemIcon size={14} /></div>
                           </div>
+                          <div className="flex-1 min-w-0">
+                             <span className="font-bold text-slate-700 text-xs truncate block">{item.name}</span>
+                             <div className="flex items-center gap-1 mt-0.5">
+                                <span className={`text-[8px] font-black uppercase px-1.5 rounded inline-block ${item.category === 'EMERGENCY' ? 'bg-red-100 text-red-600' : 'bg-slate-100 text-slate-500'}`}>{item.category === 'EMERGENCY' ? 'Emergenza' : 'Standard'}</span>
+                                {item.sector && <span className="text-[8px] font-bold uppercase px-1.5 rounded inline-block bg-blue-50 text-blue-600 border border-blue-100">{item.sector}</span>}
+                             </div>
+                          </div>
+                          <button
+                            onClick={() => {
+                              setEditingTypeIconId(editingTypeIconId === item.id ? null : item.id);
+                              setEditingSectorIconId(null);
+                            }}
+                            className="text-slate-300 hover:text-blue-500 transition-colors p-1"
+                            title="Modifica icona"
+                          >
+                            <Edit size={14} />
+                          </button>
+                          <button onClick={() => deleteType(item.id)} className="text-slate-300 hover:text-red-500 transition-colors p-1"><Trash2 size={16} /></button>
                        </div>
-                       <button onClick={() => deleteType(item.id)} className="text-slate-300 hover:text-red-500 transition-colors p-1"><Trash2 size={16} /></button>
+                       {editingTypeIconId === item.id && (
+                          <IconPicker currentIcon={item.icon} onSelect={(icon) => updateTypeIcon(item.id, icon)} onClose={() => setEditingTypeIconId(null)} />
+                       )}
                     </div>
                  );
               })}

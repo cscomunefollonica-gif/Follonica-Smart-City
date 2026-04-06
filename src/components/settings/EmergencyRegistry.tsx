@@ -1,8 +1,8 @@
 
 import React, { useState } from 'react';
-import { ShieldAlert, Plus, Palette, Trash2, UserPlus, Users, Siren, Tag, Loader2, AlertCircle } from 'lucide-react';
+import { ShieldAlert, Plus, Palette, Trash2, UserPlus, Users, Siren, Tag, Loader2, AlertCircle, Edit } from 'lucide-react';
 import { VolunteerTeam, Personnel, TeamStatus, InterventionTypeDefinition, Qualification } from '../../types';
-import IconPicker, { ALL_ICONS } from './IconPicker';
+import IconPicker, { getIconComponentByToken } from './IconPicker';
 import { generateUUID } from '../../utils/uuid';
 
 const TEAM_TYPE_OPTIONS: Array<{ value: VolunteerTeam['type']; label: string }> = [
@@ -28,6 +28,8 @@ interface EmergencyRegistryProps {
   emergencyTeamTasks?: string[];
   setEmergencyTeamTasks?: (tasks: string[]) => void;
 }
+
+const normalizeRegistryName = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ');
 
 const EmergencyRegistry: React.FC<EmergencyRegistryProps> = ({
   volunteerTeams, setVolunteerTeams,
@@ -56,6 +58,7 @@ const EmergencyRegistry: React.FC<EmergencyRegistryProps> = ({
   const [newType, setNewType] = useState('');
   const [newTypeIcon, setNewTypeIcon] = useState('Siren');
   const [showIconPicker, setShowIconPicker] = useState(false);
+  const [editingTypeIconId, setEditingTypeIconId] = useState<string | null>(null);
   const [isSavingType, setIsSavingType] = useState(false);
   const [typeError, setTypeError] = useState('');
   const [newEmergencyTask, setNewEmergencyTask] = useState('');
@@ -113,11 +116,20 @@ const EmergencyRegistry: React.FC<EmergencyRegistryProps> = ({
   // --- ACTIONS TYPES ---
   const addType = async () => {
     if(!newType.trim() || !setInterventionTypes) return;
+    const trimmedType = newType.trim().replace(/\s+/g, ' ');
+    const hasDuplicate = interventionTypes.some((item) =>
+      item.category === 'EMERGENCY' &&
+      normalizeRegistryName(item.name) === normalizeRegistryName(trimmedType)
+    );
+    if (hasDuplicate) {
+      setTypeError('Esiste già uno scenario emergenza con questo nome.');
+      return;
+    }
     setIsSavingType(true);
     setTypeError('');
     const newItem: InterventionTypeDefinition = { 
        id: generateUUID(), 
-       name: newType, 
+       name: trimmedType, 
        color: '#dc2626', // Default Red for emergency
        icon: newTypeIcon,
        category: 'EMERGENCY', // FORCED EMERGENCY
@@ -156,6 +168,17 @@ const EmergencyRegistry: React.FC<EmergencyRegistryProps> = ({
      }
   };
 
+  const updateTypeIcon = async (id: string, icon: string) => {
+    if (!setInterventionTypes) return;
+    const updated = interventionTypes.map(t => t.id === id ? { ...t, icon } : t);
+    try {
+      await setInterventionTypes(updated);
+      setEditingTypeIconId(null);
+    } catch (error) {
+      setTypeError(`Errore nell'aggiornamento icona: ${error instanceof Error ? error.message : 'Riprova'}`);
+    }
+  };
+
   const emergencyTypes = interventionTypes.filter(t => t.category === 'EMERGENCY');
 
   const addEmergencyTeamTask = () => {
@@ -191,7 +214,7 @@ const EmergencyRegistry: React.FC<EmergencyRegistryProps> = ({
                <div className="p-4 border-b border-slate-100 relative space-y-3">
                   <div className="flex gap-2">
                      <button onClick={() => setShowIconPicker(!showIconPicker)} className="w-10 h-10 rounded-lg border border-slate-300 bg-white flex items-center justify-center text-slate-500 hover:border-red-500 hover:text-red-600 transition-colors">
-                        {(() => { const Icon = ALL_ICONS[newTypeIcon] || Siren; return <Icon size={18}/> })()}
+                        {(() => { const Icon = getIconComponentByToken(newTypeIcon, Siren); return <Icon size={18}/> })()}
                      </button>
                      <input placeholder="Es. Allagamento" value={newType} onChange={(e) => setNewType(e.target.value)} className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-red-100 focus:border-red-400 transition-all"/>
                      <button onClick={addType} disabled={isSavingType} className={`p-2 rounded-lg transition-colors ${isSavingType ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-red-500 hover:bg-red-600 text-white'}`}>
@@ -209,15 +232,27 @@ const EmergencyRegistry: React.FC<EmergencyRegistryProps> = ({
 
                <div className="flex-1 max-h-none md:max-h-[250px] overflow-y-auto p-2 space-y-1 custom-scrollbar">
                   {emergencyTypes.map(item => {
-                     const ItemIcon = ALL_ICONS[item.icon] || Siren;
+                     const ItemIcon = getIconComponentByToken(item.icon, Siren);
                      return (
-                        <div key={item.id} className="flex items-center gap-3 p-3 bg-white hover:bg-slate-50 rounded-xl border border-transparent hover:border-slate-100 group transition-all">
-                           <div className="relative group/picker cursor-pointer">
-                              <input type="color" value={item.color} onChange={(e) => updateTypeColor(item.id, e.target.value)} className="absolute inset-0 opacity-0 w-8 h-8 cursor-pointer z-10"/>
-                              <div className="w-8 h-8 rounded-lg shadow-sm border border-slate-200 group-hover/picker:scale-110 transition-transform flex items-center justify-center text-white" style={{ backgroundColor: item.color }}><ItemIcon size={14} /></div>
+                        <div key={item.id} className="relative">
+                           <div className="flex items-center gap-3 p-3 bg-white hover:bg-slate-50 rounded-xl border border-transparent hover:border-slate-100 group transition-all">
+                              <div className="relative group/picker cursor-pointer">
+                                 <input type="color" value={item.color} onChange={(e) => updateTypeColor(item.id, e.target.value)} className="absolute inset-0 opacity-0 w-8 h-8 cursor-pointer z-10"/>
+                                 <div className="w-8 h-8 rounded-lg shadow-sm border border-slate-200 group-hover/picker:scale-110 transition-transform flex items-center justify-center text-white" style={{ backgroundColor: item.color }}><ItemIcon size={14} /></div>
+                              </div>
+                              <span className="font-bold text-slate-700 text-xs flex-1 truncate">{item.name}</span>
+                              <button
+                                onClick={() => setEditingTypeIconId(editingTypeIconId === item.id ? null : item.id)}
+                                className="text-slate-300 hover:text-blue-500 transition-colors p-1"
+                                title="Modifica icona"
+                              >
+                                <Edit size={14} />
+                              </button>
+                              <button onClick={() => deleteType(item.id)} className="text-slate-300 hover:text-red-500 transition-colors p-1"><Trash2 size={16} /></button>
                            </div>
-                           <span className="font-bold text-slate-700 text-xs flex-1 truncate">{item.name}</span>
-                           <button onClick={() => deleteType(item.id)} className="text-slate-300 hover:text-red-500 transition-colors p-1"><Trash2 size={16} /></button>
+                           {editingTypeIconId === item.id && (
+                              <IconPicker currentIcon={item.icon} onSelect={(icon) => updateTypeIcon(item.id, icon)} onClose={() => setEditingTypeIconId(null)} />
+                           )}
                         </div>
                      );
                   })}

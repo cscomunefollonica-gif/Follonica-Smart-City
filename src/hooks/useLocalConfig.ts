@@ -16,6 +16,49 @@ const DEFAULT_EMERGENCY_TEAM_TASKS = [
   'Monitoraggio area',
 ];
 
+const normalizeRegistryName = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ');
+
+const dedupeSectorsByName = (items: SectorDefinition[]): SectorDefinition[] => {
+  const seen = new Set<string>();
+  const deduped: SectorDefinition[] = [];
+
+  for (const item of items) {
+    const normalizedName = typeof item?.name === 'string' ? item.name.trim().replace(/\s+/g, ' ') : '';
+    if (!normalizedName) continue;
+    const key = normalizeRegistryName(normalizedName);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push({ ...item, name: normalizedName });
+  }
+
+  return deduped;
+};
+
+const dedupeTypesByName = (items: InterventionTypeDefinition[]): InterventionTypeDefinition[] => {
+  const seen = new Set<string>();
+  const deduped: InterventionTypeDefinition[] = [];
+
+  for (const item of items) {
+    const normalizedName = typeof item?.name === 'string' ? item.name.trim().replace(/\s+/g, ' ') : '';
+    if (!normalizedName) continue;
+
+    const normalizedCategory = item.category === 'EMERGENCY' ? 'EMERGENCY' : 'STANDARD';
+    const normalizedSector = typeof item.sector === 'string' ? item.sector.trim().replace(/\s+/g, ' ') : '';
+    const key = `${normalizedCategory}|${normalizeRegistryName(normalizedSector)}|${normalizeRegistryName(normalizedName)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    deduped.push({
+      ...item,
+      name: normalizedName,
+      category: normalizedCategory,
+      sector: normalizedSector || item.sector
+    });
+  }
+
+  return deduped;
+};
+
 /**
  * Carica i dati dal localStorage con fallback ai valori iniziali
  */
@@ -56,8 +99,8 @@ export const useLocalConfig = () => {
         db.fetchSectors(),
         db.fetchQualifications()
       ]);
-      setInterventionTypesState(types);
-      setSectorsState(sectors);
+      setInterventionTypesState(dedupeTypesByName(types));
+      setSectorsState(dedupeSectorsByName(sectors));
       setQualificationsState(quals);
       console.log(`[CONFIG] Dynamic lists refreshed (${reason})`, {
         types: types.length,
@@ -132,11 +175,11 @@ export const useLocalConfig = () => {
           db.fetchMunicipalWorkers(),
           db.fetchPoliceOfficers()
         ]);
-        setInterventionTypesState(types);
+        setInterventionTypesState(dedupeTypesByName(types));
         setEmailSettingsState(email);
         setShiftsState(remoteShifts);
         setFixedTeamsState(remoteFixedTeams);
-        setSectorsState(remoteSectors);
+        setSectorsState(dedupeSectorsByName(remoteSectors));
         setQualificationsState(remoteQualifications);
         setSecurityPasswordState(secPass);
         setVolunteerTeams(remoteVolunteerTeams);
@@ -210,13 +253,13 @@ export const useLocalConfig = () => {
         async (payload) => {
            if (payload.table === 'shifts' || payload.table === 'GENERIC') setShiftsState(await db.fetchShifts());
            if (payload.table === 'fixed_teams' || payload.table === 'GENERIC') setFixedTeamsState(await db.fetchFixedTeams());
-           if (payload.table === 'intervention_types' || payload.table === 'GENERIC') setInterventionTypesState(await db.fetchInterventionTypes());
+           if (payload.table === 'intervention_types' || payload.table === 'GENERIC') setInterventionTypesState(dedupeTypesByName(await db.fetchInterventionTypes()));
            if (payload.table === 'app_settings' || payload.table === 'GENERIC') {
               setEmailSettingsState(await db.fetchEmailSettings());
               setSecurityPasswordState(await db.fetchSecurityPassword());
               await refreshPersonnelLists('realtime:app_settings');
            }
-           if (payload.table === 'sectors' || payload.table === 'GENERIC') setSectorsState(await db.fetchSectors());
+           if (payload.table === 'sectors' || payload.table === 'GENERIC') setSectorsState(dedupeSectorsByName(await db.fetchSectors()));
            if (payload.table === 'qualifications' || payload.table === 'GENERIC') setQualificationsState(await db.fetchQualifications());
         }
      );
@@ -261,13 +304,14 @@ export const useLocalConfig = () => {
   }, [refreshDynamicLists, refreshPersonnelLists]);
 
   const setInterventionTypes = async (data: InterventionTypeDefinition[]) => {
-     setInterventionTypesState(data);
-     localStorage.setItem('follonica_types', JSON.stringify(data));
+     const normalizedData = dedupeTypesByName(data);
+     setInterventionTypesState(normalizedData);
+     localStorage.setItem('follonica_types', JSON.stringify(normalizedData));
      const current = await db.fetchInterventionTypes();
-     const newIds = new Set(data.map(d => d.id));
+     const newIds = new Set(normalizedData.map(d => d.id));
      const toDelete = current.filter(c => !newIds.has(c.id));
      await Promise.all(toDelete.map(d => db.deleteInterventionType(d.id)));
-     await Promise.all(data.map(d => db.saveInterventionType(d)));
+     await Promise.all(normalizedData.map(d => db.saveInterventionType(d)));
   };
 
   const setEmailSettings = async (data: EmailSettings) => {
@@ -290,12 +334,13 @@ export const useLocalConfig = () => {
   };
 
   const setSectors = async (data: SectorDefinition[]) => {
-     setSectorsState(data);
+     const normalizedData = dedupeSectorsByName(data);
+     setSectorsState(normalizedData);
      const current = await db.fetchSectors();
-     const newIds = new Set(data.map(d => d.id));
+     const newIds = new Set(normalizedData.map(d => d.id));
      const toDelete = current.filter(c => !newIds.has(c.id));
      await Promise.all(toDelete.map(d => db.deleteSector(d.id)));
-     await Promise.all(data.map(d => db.saveSector(d)));
+     await Promise.all(normalizedData.map(d => db.saveSector(d)));
   };
 
   const setQualifications = async (data: Qualification[]) => {

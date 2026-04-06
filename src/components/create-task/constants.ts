@@ -1,6 +1,7 @@
 
-import { Cone, Zap, TreeDeciduous, Building2, Droplet, Activity, CheckCircle, AlertTriangle, Flame, Truck, Waves, Hammer, CarFront, Snowflake, Leaf, HeartPulse, Stethoscope } from 'lucide-react';
+import { Cone, Zap, TreeDeciduous, Building2, Droplet, Activity, CheckCircle, AlertTriangle, Flame, Truck, Waves, Hammer, CarFront } from 'lucide-react';
 import { TaskSector, Priority } from '../../types';
+import { getIconComponentByToken } from '../settings/IconPicker';
 
 export const SECTOR_CONFIG: Record<TaskSector, { color: string; icon: any; bg: string; border: string }> = {
   [TaskSector.ROADS]: { color: '#ef4444', bg: 'bg-red-50', border: 'border-red-200', icon: Cone },
@@ -52,9 +53,5 @@ export const generateUUID = () => {
 };
 
 export const getIconComponent = (iconName: string) => {
-    const icons: any = {
-        Flame, Droplet, Zap, Truck, Activity, Hammer, Cone, HeartPulse, 
-        Stethoscope, CarFront, Snowflake, Leaf, Waves, Building2, TreeDeciduous
-    };
-    return icons[iconName] || AlertTriangle;
+    return getIconComponentByToken(iconName, AlertTriangle);
 };

@@ -5,7 +5,7 @@ import { Task, User, TaskStatus, Priority, TaskOrigin, Role, InterventionTypeDef
 import MapBoard from '../MapBoard';
 import AIAssistant from './AIAssistant';
 import { PRIORITY_CONFIG, generateUUID, projectFromLatLng, FOLLONICA_BOUNDS } from './constants';
-import { ALL_ICONS } from '../settings/IconPicker';
+import { getIconComponentByToken } from '../settings/IconPicker';
 
 interface StandardTaskFormProps {
   onClose: () => void;
@@ -343,8 +343,7 @@ const StandardTaskForm: React.FC<StandardTaskFormProps> = ({
                             <div className="space-y-2">
                                {sectors.map(s => {
                                   const isActive = sector === s.name;
-                                  // USE ALL_ICONS
-                                  const Icon = ALL_ICONS[s.icon] || Briefcase;
+                                  const Icon = getIconComponentByToken(s.icon, Briefcase);
                                   return (
                                      <button 
                                         key={s.id} 
@@ -370,8 +369,7 @@ const StandardTaskForm: React.FC<StandardTaskFormProps> = ({
                             {sector ? (
                                <div className="grid grid-cols-2 gap-2">
                                   {typesBySector.length > 0 ? typesBySector.map(t => {
-                                     // USE ALL_ICONS
-                                     const IconComp = ALL_ICONS[t.icon] || Tag;
+                                     const IconComp = getIconComponentByToken(t.icon, Tag);
                                      const isSelected = selectedTypeId === t.id;
                                      return (
                                         <button 
@@ -522,7 +520,7 @@ const StandardTaskForm: React.FC<StandardTaskFormProps> = ({
                       <label className="text-xs font-black text-slate-400 uppercase tracking-wider block mb-4">2. Seleziona Settore</label>
                       <div className="grid grid-cols-2 gap-3">
                          {sectors.map(s => {
-                            const Icon = ALL_ICONS[s.icon] || Briefcase;
+                            const Icon = getIconComponentByToken(s.icon, Briefcase);
                             return (
                                <button 
                                   key={s.id} 
@@ -553,7 +551,7 @@ const StandardTaskForm: React.FC<StandardTaskFormProps> = ({
                          <label className="text-xs font-black text-slate-400 uppercase tracking-wider block mb-4">Scegli Tipologia</label>
                          <div className="grid grid-cols-2 gap-3">
                             {typesBySector.map(t => {
-                               const IconComp = ALL_ICONS[t.icon] || Tag;
+                               const IconComp = getIconComponentByToken(t.icon, Tag);
                                const isSelected = selectedTypeId === t.id;
                                return (
                                   <button 
